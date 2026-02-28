@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Gold Price Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=JetBrains+Mono:wght@700&display=swap');
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "Outfit", sans-serif;
+      background-color: #000000;
+      color: #ffffff;
+      min-height: 100vh;
+      padding: 2rem 1.5rem;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 2rem;
+      border-bottom: 1px solid #111;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+    }
+
+    .logo-icon {
+      width: 40px;
+      height: 40px;
+      background: #fff;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      color: #000;
+      font-size: 1.5rem;
+    }
+
+    .logo-text {
+      font-size: 1.8rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+    }
+
+    .live-clock {
+      text-align: right;
+    }
+
+    .clock-time {
+      font-size: 1.4rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      color: #fff;
+    }
+
+    .clock-date {
+      font-size: 0.7rem;
+      color: #444;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* Market Overview */
+    .market-overview {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 1.5rem;
+    }
+
+    /* Price Chips (Unified Card/Legend) */
+    .price-chips {
+      display: flex;
+      gap: 1rem;
+    }
+
+    .price-chip {
+      flex: 1;
+      background: #080808;
+      border: 1px solid #1a1a1a;
+      border-radius: 16px;
+      padding: 1.25rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      position: relative;
+    }
+
+    .price-chip:hover {
+      border-color: #333;
+      background: #0c0c0c;
+    }
+
+    .price-chip.active {
+      background: #111;
+      border-color: #444;
+    }
+
+    .chip-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .chip-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #444;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .chip-status {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #222;
+      transition: all 0.2s ease;
+    }
+
+    .price-chip.active[data-type="buy"] .chip-status {
+      background: #00ff88;
+      box-shadow: 0 0 10px #00ff8844;
+    }
+
+    .price-chip.active[data-type="sell"] .chip-status {
+      background: #ff4444;
+      box-shadow: 0 0 10px #ff444444;
+    }
+
+    .chip-price {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+      display: flex;
+      align-items: baseline;
+      gap: 0.2rem;
+    }
+
+    .chip-currency {
+      font-size: 1rem;
+      color: #333;
+      font-weight: 600;
+    }
+
+    /* Prediction Card */
+    .prediction-card {
+      background: #080808;
+      border: 1px solid #1a1a1a;
+      border-radius: 16px;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 0.5rem;
+    }
+
+    .prediction-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #444;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .prediction-value {
+      font-size: 1.5rem;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .prediction-value.buy {
+      color: #00ff88;
+    }
+
+    .prediction-value.sell {
+      color: #ff4444;
+    }
+
+    .prediction-value.hold {
+      color: #888;
+    }
+
+    .prediction-desc {
+      font-size: 0.75rem;
+      color: #555;
+      font-weight: 500;
+    }
+
+    /* Chart Section */
+    .chart-box {
+      background: #080808;
+      border: 1px solid #1a1a1a;
+      border-radius: 20px;
+      padding: 1.5rem;
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .chart-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #444;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .range-selector {
+      display: flex;
+      background: #111;
+      padding: 3px;
+      border-radius: 8px;
+    }
+
+    .range-btn {
+      background: transparent;
+      border: none;
+      border-radius: 6px;
+      padding: 0.4rem 0.8rem;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #444;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .range-btn.active {
+      background: #222;
+      color: #fff;
+    }
+
+    canvas {
+      width: 100% !important;
+      height: 350px !important;
+    }
+
+    /* Footer */
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 1rem;
+      color: #333;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      background: #222;
+      border-radius: 50%;
+    }
+
+    .status-dot.active {
+      background: #00ff88;
+      box-shadow: 0 0 8px #00ff8844;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.5;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .market-overview {
+        grid-template-columns: 1fr;
+      }
+
+      .header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1rem;
+      }
+
+      .live-clock {
+        text-align: left;
+      }
+    }
+
+    /* Responsive Design */
+    @media (max-width: 768px) {
+      .container {
+        padding: 0;
+      }
+
+      h1 {
+        font-size: 2rem;
+      }
+
+      .price-cards {
+        grid-template-columns: 1fr;
+      }
+
+      .chart-container {
+        padding: 1.5rem;
+        border-radius: 16px;
+      }
+
+      .chart-header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .chart-controls {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .legend {
+        gap: 1rem;
+      }
+
+      .toggle-buttons {
+        gap: 0.5rem;
+      }
+
+      .toggle-btn {
+        padding: 0.4rem 0.8rem;
+        font-size: 0.8rem;
+      }
+
+      canvas {
+        height: 300px !important;
+      }
+    }
+
+    /* Scrollbar Styling */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #1a1a1a;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #333;
+      border-radius: 3px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #555;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="logo">
+        <div class="logo-icon">G</div>
+        <div class="logo-text">GolDigger</div>
+      </div>
+      <div class="live-clock">
+        <div class="clock-time" id="clockTime">00:00:00</div>
+        <div class="clock-date" id="clockDate">Monday, 1 January</div>
+      </div>
+    </header>
+
+    <!-- Market Overview -->
+    <section class="market-overview">
+      <div class="price-chips">
+        <div class="price-chip active" id="chipBuy" data-type="buy">
+          <div class="chip-header">
+            <span class="chip-label">Buy Rate</span>
+            <div class="chip-status"></div>
+          </div>
+          <div class="chip-price">
+            <span class="chip-currency">₹</span>
+            <span id="buy">--</span>
+          </div>
+        </div>
+
+        <div class="price-chip active" id="chipSell" data-type="sell">
+          <div class="chip-header">
+            <span class="chip-label">Sell Rate</span>
+            <div class="chip-status"></div>
+          </div>
+          <div class="chip-price">
+            <span class="chip-currency">₹</span>
+            <span id="sell">--</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="prediction-card">
+        <span class="prediction-label">Market Pulse</span>
+        <div class="prediction-value" id="predictionValue">Analyzing...</div>
+        <span class="prediction-desc" id="predictionDesc">Gathering data for prediction</span>
+      </div>
+    </section>
+
+    <!-- Chart Section -->
+    <div class="chart-box">
+      <div class="chart-header">
+        <h2 class="chart-title">Price Trend</h2>
+        <div class="range-selector">
+          <button class="range-btn" data-range="1h">1H</button>
+          <button class="range-btn" data-range="6h">6H</button>
+          <button class="range-btn active" data-range="24h">24H</button>
+          <button class="range-btn" data-range="7d">7D</button>
+        </div>
+      </div>
+      <canvas id="goldChart"></canvas>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div class="status-indicator">
+        <div class="status-dot active"></div>
+        <span>Live Engine Active</span>
+      </div>
+      <div id="updated">Syncing...</div>
+    </footer>
+  </div>
+
+  <script>
+    const buyEl = document.getElementById("buy");
+    const sellEl = document.getElementById("sell");
+    const updatedEl = document.getElementById("updated");
+    const chipBuy = document.getElementById("chipBuy");
+    const chipSell = document.getElementById("chipSell");
+    const rangeBtns = document.querySelectorAll(".range-btn");
+    const clockTimeEl = document.getElementById("clockTime");
+    const clockDateEl = document.getElementById("clockDate");
+    const predictionValueEl = document.getElementById("predictionValue");
+    const predictionDescEl = document.getElementById("predictionDesc");
+
+    let fullHistory = [];
+    let currentRange = "24h";
+
+    // Clock
+    function updateClock() {
+      const now = new Date();
+      clockTimeEl.textContent = now.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      clockDateEl.textContent = now.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // Chart Init
+    const ctx = document.getElementById("goldChart").getContext("2d");
+    const chart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: "Buy",
+            data: [],
+            borderColor: "#00ff88",
+            borderWidth: 2,
+            tension: 0.3,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            fill: false
+          },
+          {
+            label: "Sell",
+            data: [],
+            borderColor: "#ff4444",
+            borderWidth: 2,
+            tension: 0.3,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            fill: false
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { intersect: false, mode: 'index' },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: "#000",
+            borderColor: "#222",
+            borderWidth: 1,
+            padding: 10,
+            cornerRadius: 8,
+            titleFont: { size: 12, weight: 'bold' },
+            bodyFont: { size: 12 },
+            usePointStyle: true,
+            callbacks: { label: (c) => ` ${c.dataset.label}: ₹${c.parsed.y.toLocaleString()}` }
+          }
+        },
+        scales: {
+          x: { ticks: { color: "#333", font: { size: 10 }, maxRotation: 0 }, grid: { display: false }, border: { display: false } },
+          y: { ticks: { color: "#333", font: { size: 10 }, callback: (v) => '₹' + v.toLocaleString() }, grid: { color: "#080808" }, border: { display: false } }
+        }
+      }
+    });
+
+    // Prediction Engine
+    function updatePrediction(history) {
+      if (history.length < 5) {
+        predictionValueEl.textContent = "Analyzing...";
+        predictionValueEl.className = "prediction-value hold";
+        predictionDescEl.textContent = "Gathering more data points...";
+        return;
+      }
+
+      const recent = history.slice(-10);
+      const current = recent[recent.length - 1].buyRate;
+      const previous = recent[0].buyRate;
+      const diff = current - previous;
+
+      if (diff > 5) {
+        predictionValueEl.textContent = "BUY";
+        predictionValueEl.className = "prediction-value buy";
+        predictionDescEl.textContent = "Strong upward momentum detected.";
+      } else if (diff < -5) {
+        predictionValueEl.textContent = "SELL";
+        predictionValueEl.className = "prediction-value sell";
+        predictionDescEl.textContent = "Market showing downward trend.";
+      } else {
+        predictionValueEl.textContent = "HOLD";
+        predictionValueEl.className = "prediction-value hold";
+        predictionDescEl.textContent = "Market is currently stable.";
+      }
+    }
+
+    // Interactive Chips
+    function toggleDataset(type, chip) {
+      const idx = type === 'buy' ? 0 : 1;
+      const isVisible = chart.isDatasetVisible(idx);
+      chart.setDatasetVisibility(idx, !isVisible);
+      chart.update();
+      chip.classList.toggle('active', !isVisible);
+    }
+
+    chipBuy.onclick = () => toggleDataset('buy', chipBuy);
+    chipSell.onclick = () => toggleDataset('sell', chipSell);
+
+    // Range Logic
+    rangeBtns.forEach(btn => {
+      btn.onclick = () => {
+        rangeBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentRange = btn.dataset.range;
+        refreshUI();
+      };
+    });
+
+    function refreshUI() {
+      const now = new Date();
+      let cutoff;
+      switch (currentRange) {
+        case "1h": cutoff = now - 60 * 60 * 1000; break;
+        case "6h": cutoff = now - 6 * 60 * 60 * 1000; break;
+        case "24h": cutoff = now - 24 * 60 * 60 * 1000; break;
+        case "7d": cutoff = now - 7 * 24 * 60 * 60 * 1000; break;
+      }
+
+      const filtered = fullHistory.filter(d => new Date(d.timestamp) > cutoff);
+      chart.data.labels = filtered.map(d => {
+        const date = new Date(d.timestamp);
+        return currentRange === "7d" ? date.getDate() + ' ' + date.toLocaleString('en-US', { month: 'short' }) : date.getHours() + ':' + String(date.getMinutes()).padStart(2, '0');
+      });
+      chart.data.datasets[0].data = filtered.map(d => d.buyRate);
+      chart.data.datasets[1].data = filtered.map(d => d.sellRate);
+      chart.update('none');
+
+      if (fullHistory.length > 0) {
+        const latest = fullHistory[fullHistory.length - 1];
+        buyEl.textContent = latest.buyRate.toLocaleString();
+        sellEl.textContent = latest.sellRate.toLocaleString();
+        updatedEl.textContent = `Sync: ${new Date(latest.timestamp).toLocaleTimeString()}`;
+        updatePrediction(fullHistory);
+      }
+    }
+
+    const API_BASE = window.location.origin;
+    async function fetchData() {
+      try {
+        const res = await fetch(`${API_BASE}/api/price-history`);
+        fullHistory = await res.json();
+        refreshUI();
+      } catch (e) { console.error("Fetch error", e); }
+    }
+
+    async function fetchLive() {
+      try {
+        const res = await fetch(`${API_BASE}/api/current-price`);
+        const data = await res.json();
+        if (fullHistory.length > 0 && fullHistory[fullHistory.length - 1].timestamp === data.timestamp) return;
+        fullHistory.push(data);
+        if (fullHistory.length > 10000) fullHistory.shift();
+        refreshUI();
+      } catch (e) { console.error("Live fetch error", e); }
+    }
+
+    fetchData();
+    setInterval(fetchLive, 30000);
+  </script>
+</body>
+
+</html>
